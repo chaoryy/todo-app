@@ -3,7 +3,10 @@ kind: Deployment
 metadata:
   name: todo-backend
 spec:
-  replicas: 2
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
   selector:
     matchLabels:
       app: todo-backend
@@ -13,11 +16,25 @@ spec:
         app: todo-backend
     spec:
       containers:
-      - name: backend
-        image: todo-backend:1.0
-        imagePullPolicy: IfNotPresent
-        ports:
-        - containerPort: 5020
+        - name: backend
+          image: todo-backend:1.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5020
+          envFrom:
+            - configMapRef:
+                name: todo-config
+            - secretRef:
+                name: todo-secret
+          readinessProbe:
+            httpGet: { path: /health, port: 5020 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 5020 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "100m" }
 ---
 apiVersion: v1
 kind: Service
@@ -28,5 +45,5 @@ spec:
   selector:
     app: todo-backend
   ports:
-  - port: 5020
-    targetPort: 5020
+    - port: 5020
+      targetPort: 5020
